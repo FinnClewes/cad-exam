@@ -50,12 +50,20 @@ export class TicketingStack extends cdk.Stack {
 
     // Integration infrastructure
 
+    const dlq = new sqs.Queue(this, "ticketing-dlq", {
+      receiveMessageWaitTime: cdk.Duration.seconds(6),
+    });
+
     const ticketingTopic = new sns.Topic(this, "TicketingTopic", {
       displayName: "Ticketing topic",
     });
 
     const ordersQueue = new sqs.Queue(this, "OrdersQ", {
       receiveMessageWaitTime: cdk.Duration.seconds(10),
+      deadLetterQueue: {
+        queue: dlq,
+        maxReceiveCount: 3,
+      },
     });
 
     // Lambda functions
@@ -107,6 +115,11 @@ export class TicketingStack extends cdk.Stack {
 
     ticketingTopic.addSubscription(
       new subs.LambdaSubscription(lambdaA, {
+        filterPolicy: {
+          event_type: sns.SubscriptionFilter.stringFilter({
+            allowlist: ["Concert", "Comedy", "Sport"],
+          }),
+        }
       })
     );
 
